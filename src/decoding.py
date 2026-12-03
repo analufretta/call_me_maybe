@@ -12,8 +12,7 @@ from collections.abc import Set
 from llm_sdk import Small_LLM_Model as Model
 
 from src.nums import (
-    MAX_NUM_TOKENS, choose_sign, continues_fraction, ends_at_decimal,
-    free_mask, to_number
+    MAX_NUM_TOKENS, choose_sign, free_mask, to_number
 )
 from src.strings import double_check, generate_string_bytes
 from src.vocabulary import Vocabulary
@@ -64,28 +63,24 @@ def fill_bool(
 
 
 def fill_num(
-    ids: list[int], model: Model, vocab: Vocabulary, ptype: str,
-    request: str
+    ids: list[int], model: Model, vocab: Vocabulary, ptype: str
 ) -> int | float:
     """Generate a number digit by digit and append its tokens to ``ids``.
 
     Each step is masked to number syntax only, so the model can convert
     words like ``minus five``. The sign is decided first by
     ``choose_sign``. The chosen stop token is not appended; the forced
-    scaffold that follows writes the real one. Returns an ``int`` for
+    scaffold that follows writes the real one. For an integer, a chosen
+    ``.`` also stops it, so ``4.5`` gives ``4``. Returns an ``int`` for
     ``integer`` and a ``float`` otherwise; ``1/3`` is divided by
     ``to_number``.
     """
     text = choose_sign(ids, model, vocab)
     for _ in range(MAX_NUM_TOKENS):
-        if ptype == "integer" and ends_at_decimal(text, request):
-            break
-        if ptype == "number" and continues_fraction(text, request):
-            allowed = {vocab.token_id["/"]}
-        else:
-            allowed = free_mask(text, ptype, vocab)
+        allowed = free_mask(text, ptype, vocab)
         tok = constrained_max(ids, allowed, model)
-        if tok in vocab.stop_tokens:
+        dot = ptype == "integer" and tok == vocab.token_id["."]
+        if tok in vocab.stop_tokens or dot:
             break
         ids.append(tok)
         text += model.decode([tok])
@@ -132,4 +127,4 @@ def fill(
     elif ptype == "string":
         return fill_str(ids, model, vocab, request)
     else:
-        return fill_num(ids, model, vocab, ptype, request)
+        return fill_num(ids, model, vocab, ptype)
