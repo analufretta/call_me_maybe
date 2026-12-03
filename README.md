@@ -164,9 +164,11 @@ Numbers in the prompt do not have to be written as digits:
 "What is the sum of 5/12 and 3/4?"        ->  {"a": 0.4166666666666667, "b": 0.75}
 ```
 
-Bad input never produces a traceback. The program prints one clear line and
-exits. The input files and the output path are all checked before the model
-loads, so a typo in `--output` does not waste a full run:
+Bad input never produces a traceback. The program prints a clear `ERROR:`
+message and exits; for a file with the wrong structure it lists every
+problem with its location. The input files and the output path are all
+checked before the model loads, so a typo in `--output` does not waste a
+full run:
 
 ```text
 $ make run FUNCTIONS=does/not/exist.json
@@ -174,6 +176,12 @@ ERROR: file ``does/not/exist.json`` is invalid.
 
 $ make run FUNCTIONS=test/test_edge_cases/fn_duplicate_names.json
 ERROR: duplicate function names in ``test/test_edge_cases/fn_duplicate_names.json``: ['fn_add_numbers']
+
+$ make run FUNCTIONS=test/test_edge_cases/fn_empty_names.json
+ERROR: bad structure in ``test/test_edge_cases/fn_empty_names.json``:
+  - 0.name: Value error, function name must not be empty
+  - 1.parameters: Value error, parameter names must not be empty
+  - 2.name: Value error, function name must not be empty
 
 $ make run OUTPUT=data/input
 ERROR: cannot write output to ``data/input``.
@@ -233,7 +241,7 @@ chosen function and its typed parameters, then the beginning of the answer
 | Type | How the value is generated |
 |---|---|
 | `boolean` | The allowed set is exactly the `true` and `false` tokens. One model step. |
-| `integer` / `number` | First the sign: the tokenizer writes negatives as the single token `Ġ-`, so the model chooses between `Ġ` and `Ġ-`. Then digit by digit, masked by `free_mask`: digits always; `-` never after the start; `.` once, only for `number`, only after a digit; `/` once, only for `number`, only after a whole number (to copy fractions like `1/3`), never followed by `0`; a stop token (`,` `}` space newline) only after a digit. For `integer`, the number also ends when the request writes the same digits followed by a decimal part (`4.5` → `4`). Capped at 50 tokens. |
+| `integer` / `number` | First the sign: the tokenizer writes negatives as the single token `Ġ-`, so the model chooses between `Ġ` and `Ġ-`. Then digit by digit, masked by `free_mask`: digits always; `-` never after the start; `.` once, only after a digit; `/` once, only for `number`, only after a whole number (to copy fractions like `1/3`), never followed by `0`; a stop token (`,` `}` space newline) only after a digit. For `integer`, a chosen `.` ends the number and is not written, so the model can say "the integer part ends here" (`4.5` → `4`). Capped at 50 tokens. |
 | `string` | The key is forced as `"key":` without the space. The first token is masked to the tokens that start with ` "` (space + quote), because the tokenizer usually glues the opening quote to the first word (` "hello`). After that the model generates greedily until a token contains an unescaped `"`, which is detected on the token's raw bytes. Capped at 100 tokens. The result is then checked against the quoted texts in the request (see *Challenges*). |
 
 Each value is converted to a Python value (`int`, `float`, `bool`, `str`) and
@@ -274,7 +282,9 @@ reversed GPT-2 byte table turns any token back into its raw bytes. The masks
 - **Pydantic validates whole files.** `TypeAdapter(list[FunctionDef])`
   checks the shape as well as each item, so a dict where a list is expected
   gives a clean error, not an `AttributeError`. Unsupported types, empty
-  names and duplicate function names are rejected at load time.
+  names, names that are not valid identifiers and duplicate function names
+  are rejected at load time, and each problem is reported with its
+  location.
 - **Fail early, and only once per prompt.** Bad input files or an
   unwritable output path stop the program with `ERROR: …` before the model
   loads. An exception on a single prompt only skips that prompt.
@@ -334,8 +344,9 @@ integer-decimal changes described in *Challenges faced*:
 |---|---|
 | **Prefix names could not be chosen.** `fn_get_user`'s tokens are the start of `fn_get_user_by_id`, so the walk always went on to the longer name. | Each name path ends with the closing-quote token, so "stop here" is a choice the model can make. |
 | **Negative numbers came out positive.** The scaffold ends in a space token, but the tokenizer writes `-5` as `Ġ-` + `5`, so a bare `-` after a space looked unnatural and the model avoided it. | `choose_sign` removes the trailing space and asks the model to choose between `Ġ` and `Ġ-`. |
-| **Fractions were cut short.** For `5/12` the model often stopped after `5`, because a JSON number never contains `/`. | `/` was added to the number mask, and `continues_fraction` forces the `/` when the request writes those digits as a fraction. |
-| **Integers never stopped on decimals.** The integer mask forbids `.`, so for *"Is 4.5 prime?"* the model kept adding digits after `4`. | `ends_at_decimal` ends the integer when the request writes those digits followed by `.` and a digit. |
+| **Fractions were cut short.** For `5/12` the model often stopped after `5`, because a JSON number never contains `/`. | `/` was added to the number mask. A regex that forced `/` when the request wrote the same digits as a fraction was tried, then removed: it fired on the wrong number when the digits appeared twice (`1/2 and 1` → `b = 0.5`). With `/` in the mask the model copies fractions on its own (`negative 1/8` → `-0.125`, `5/12` → `0.4166…`). |
+| **Integers never stopped on decimals.** The integer mask forbids `.`, so for *"Is 4.5 prime?"* the model kept adding digits after `4`. | `.` is allowed for integers after a digit and acts as a stop token, so the model itself decides where the integer part ends. An earlier regex that stopped the integer when the request had the same digits followed by `.` cut `45` short to `4` in *"Compare 45 and 4.5"*. |
+| **Weird names broke the scaffold.** A function or parameter name with quotes or braces (`fn_say "hi"`) was written unescaped into the JSON the model reads. | Function and parameter names must be valid Python identifiers, checked at load time. |
 | **A forced lone `"` looked unnatural.** The tokenizer writes `: "hello` as `:` + ` "hello`, with the space, quote and first word in one token. A separately forced `"` pushed the model off its usual token path. | Strings are forced as `"key":` without the space, and the first token is chosen among the tokens that start with ` "`. The bytes after the quote count as the first part of the content. |
 | **Strings closed too early.** In `'Programming is fun]'`, the tokenizer glues `]` and the quote into one token, so the model closed the string before the `]`. | `double_check` compares the value with the quoted texts in the request. If it is the start of one, it is completed to the full quoted text. |
 | **Inconsistent escaping.** The model sometimes escapes characters (`\\d`) and sometimes not. | The value is compared both as written and JSON-unescaped, and the form that matches the request is kept. |
@@ -365,9 +376,10 @@ In short:
    line and no traceback. The expected outcome of each file is listed in
    [`test/test_edge_cases/README.md`](test/test_edge_cases/README.md).
 5. **Pipeline edge cases.** Functions with no parameters or eight
-   parameters, names with quotes/braces/spaces, prefix names, prompt
-   injection, empty prompts, ~20k-character prompts, other languages.
-   These must run and produce schema-valid output.
+   parameters, prefix names, prompt injection, empty prompts,
+   ~20k-character prompts, other languages. These must run and produce
+   schema-valid output. Names with quotes/braces/spaces are rejected at
+   load time instead.
 6. **Output check.** A short script confirms that every output file is a
    JSON list of objects with exactly the keys `prompt`, `name` and
    `parameters`, and that no prompt was dropped.

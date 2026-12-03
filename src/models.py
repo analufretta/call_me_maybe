@@ -37,9 +37,11 @@ class FunctionDef(BaseModel):
     @field_validator("name")
     @classmethod
     def non_empty_name(cls, name: str) -> str:
-        """Reject an empty or blank function name."""
+        """Reject an empty, blank or non-identifier function name."""
         if not name.strip():
             raise ValueError("function name must not be empty")
+        if not name.isidentifier():
+            raise ValueError("function name must be a valid identifier")
         return name
 
     @field_validator("parameters")
@@ -47,7 +49,7 @@ class FunctionDef(BaseModel):
     def non_empty_param_names(
         cls, params: dict[str, ParamSpec]
     ) -> dict[str, ParamSpec]:
-        """Reject an empty or blank parameter name."""
+        """Reject an empty, blank or non-identifier parameter name."""
         if any(not key.strip() for key in params):
             raise ValueError("parameter names must not be empty")
         if any(not key.isidentifier() for key in params):

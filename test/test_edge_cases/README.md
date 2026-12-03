@@ -39,6 +39,7 @@ make run FUNCTIONS=does/not/exist.json      # missing file
 | `fn_type_wrong_case.json` | `"Number"` / `"NUMBER"` |
 | `fn_duplicate_names.json` | two functions share a name |
 | `fn_empty_names.json` | empty / blank function name, empty param name |
+| `fn_weird_names.json` | quotes/braces/spaces in names (not valid identifiers) |
 | `prompts_not_a_list.json` | single object instead of list |
 | `prompts_plain_strings.json` | list of strings, not `{"prompt": ...}` |
 | `prompts_missing_key.json` | `text` instead of `prompt` |
@@ -52,7 +53,6 @@ make run FUNCTIONS=does/not/exist.json      # missing file
 | `fn_single_function.json` | only one function | unrelated prompts still forced to it |
 | `fn_many_params.json` | 8 mixed-type params | all keys present, types correct |
 | `fn_extra_fields.json` | unknown keys (`default`, `version`) | ignored, no crash |
-| `fn_weird_names.json` | quotes/braces/spaces in names | output JSON still escaped and valid |
 | `fn_prefix_names.json` | name whose tokens start another name (`fn_get_user` / `fn_get_user_by_id`) | with `prompts_prefix_names.json`: short names must be selectable |
 | `prompts_empty_list.json` | `[]` | output file is `[]` |
 | `prompts_extra_keys.json` | extra keys per prompt | ignored |

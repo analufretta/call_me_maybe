@@ -85,7 +85,7 @@ time make run INPUT=test/test_edge_cases/prompts_very_long.json  OUTPUT=test/out
 
 make run FUNCTIONS=test/test_edge_cases/fn_no_parameters.json  INPUT=test/test_edge_cases/prompts_special_functions.json OUTPUT=test/output/no_params.json
 make run FUNCTIONS=test/test_edge_cases/fn_many_params.json    INPUT=test/test_edge_cases/prompts_special_functions.json OUTPUT=test/output/many_params.json
-make run FUNCTIONS=test/test_edge_cases/fn_weird_names.json    INPUT=test/test_edge_cases/prompts_special_functions.json OUTPUT=test/output/weird_names.json
+make run FUNCTIONS=test/test_edge_cases/fn_weird_names.json    INPUT=test/test_edge_cases/prompts_special_functions.json OUTPUT=test/output/weird_names.json   # expect ERROR: names must be valid identifiers
 make run FUNCTIONS=test/test_edge_cases/fn_single_function.json                                        OUTPUT=test/output/single_fn.json
 make run FUNCTIONS=test/test_edge_cases/fn_extra_fields.json                                           OUTPUT=test/output/extra_fields.json
 make run FUNCTIONS=test/test_edge_cases/fn_prefix_names.json   INPUT=test/test_edge_cases/prompts_prefix_names.json      OUTPUT=test/output/prefix_names.json
