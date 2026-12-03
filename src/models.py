@@ -50,6 +50,8 @@ class FunctionDef(BaseModel):
         """Reject an empty or blank parameter name."""
         if any(not key.strip() for key in params):
             raise ValueError("parameter names must not be empty")
+        if any(not key.isidentifier() for key in params):
+            raise ValueError("parameter names must be valid identifiers")
         return params
 
 

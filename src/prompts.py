@@ -39,10 +39,10 @@ EXAMPLE = (
     "Example 1:\n"
     "Function: fn_add_numbers\n"
     "Description: Add three numbers together.\n"
-    "Parameters: a (number), b (number), c(number)\n"
+    "Parameters: a (number), b (number), c (number)\n"
     "User request: What is the sum of minus seven, 256 and negative 1/8?\n"
     '{"name": "fn_add_numbers", "parameters": {"a": -7.0, '
-    '"b": 256.0 "c": -1/8}}\n\n'
+    '"b": 256.0, "c": -1/8}}\n\n'
 
     "Example 2:\n"
     "Function: fn_substitute_string_with_regex\n"

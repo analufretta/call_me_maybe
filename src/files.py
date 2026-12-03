@@ -17,6 +17,18 @@ _PROMPTS = TypeAdapter(list[TestPrompt])
 _VOCAB = TypeAdapter(dict[str, int])
 
 
+def _explain(exc: ValidationError) -> str:
+    """Format pydantic errors as one ``location: message`` line each.
+
+    ``loc`` is the path to the bad value, e.g. ``0.parameters.b.type`` is
+    the ``type`` of parameter ``b`` in the first function.
+    """
+    return "\n".join(
+        f"  - {'.'.join(str(p) for p in err['loc'])}: {err['msg']}"
+        for err in exc.errors()
+    )
+
+
 def load_functions(path: Path) -> list[FunctionDef]:
     """Read, parse and validate the functions-definition file.
 
@@ -39,8 +51,9 @@ def load_functions(path: Path) -> list[FunctionDef]:
         raise SystemExit(f"ERROR: invalid JSON in ``{path}``.\n\n")
     try:
         functions = _FUNCTIONS.validate_python(data)
-    except ValidationError:
-        raise SystemExit(f"ERROR: bad structure in ``{path}``.\n\n")
+    except ValidationError as e:
+        raise SystemExit(
+            f"ERROR: bad structure in ``{path}``:\n{_explain(e)}\n\n")
     if not functions:
         raise SystemExit(f"ERROR: no functions defined in ``{path}``")
     names = [f.name for f in functions]
@@ -74,8 +87,9 @@ def load_vocab(path: Path) -> Vocabulary:
         token_id = _VOCAB.validate_python(data)
         id_token = {i: tok for tok, i in token_id.items()}
         return Vocabulary(token_id=token_id, id_token=id_token)
-    except ValidationError:
-        raise SystemExit(f"ERROR: bad structure in ``{path}``.\n\n")
+    except ValidationError as e:
+        raise SystemExit(
+            f"ERROR: bad structure in ``{path}``:\n{_explain(e)}\n\n")
 
 
 def load_prompts(path: Path) -> list[TestPrompt]:
@@ -100,8 +114,9 @@ def load_prompts(path: Path) -> list[TestPrompt]:
         raise SystemExit(f"ERROR: invalid JSON in ``{path}``.\n\n")
     try:
         return _PROMPTS.validate_python(data)
-    except ValidationError:
-        raise SystemExit(f"ERROR: bad structure in ``{path}``.\n\n")
+    except ValidationError as e:
+        raise SystemExit(
+            f"ERROR: bad structure in ``{path}``:\n{_explain(e)}\n\n")
 
 
 def check_output(path: Path) -> None:

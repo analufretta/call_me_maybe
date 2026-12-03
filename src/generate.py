@@ -1,7 +1,5 @@
 """Constrained generation: pick a function and build its call object."""
 
-import json
-
 from llm_sdk import Small_LLM_Model as Model
 
 from src.decoding import constrained_max, fill, force
@@ -75,7 +73,7 @@ def generate_output(
         if i:
             force(ids, ", ", model)
         separator = ":" if ptype.type == "string" else ": "
-        force(ids, f"{json.dumps(param)}{separator}", model)
+        force(ids, f'"{param}"{separator}', model)
         params[param] = fill(ids, model, vocab, ptype.type, prompt.prompt)
     return {
         "prompt": prompt.prompt, "name": function.name, "parameters": params

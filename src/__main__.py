@@ -39,9 +39,9 @@ def main() -> None:
     check_output(args.output)
 
     try:
-        model = Model(device="cpu")
+        model = Model()
     except Exception as e:
-        raise SystemExit(f"error: cannot load the model: {e}")
+        raise SystemExit(f"ERROR: cannot load the model: {e}")
     vocab = load_vocab(Path(model.get_path_to_vocab_file()))
 
     failed = 0
